@@ -12,9 +12,9 @@ The board has 89 WS2812 LEDs: 75 per-key plus 14 underglow (defined at the keybo
   | Layer | Highlight |
   |---|---|
   | Workman | red |
-  | Symbols | blue |
+  | Symbols | cyan |
   | Util | red |
-  | Game | blue |
+  | Game | cyan |
 
   QWERTY, Numpad, and Adjust have no per-key reaction.
 - **Underglow is pinned to the layer tint** regardless of the running effect.

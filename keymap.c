@@ -279,7 +279,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
 // --- Per-layer RGB -----------------------------------------------------------
 // Whole-board solid tint per layer, with two additions over EMombay-vial:
-//  * On the reactive layers (Workman/Util = red, Symbols/Game = blue) each
+//  * On the reactive layers (Workman/Util = red, Symbols/Game = cyan) each
 //    physically held key shows the highlight color, reverting on release.
 //  * Underglow is pinned to the layer tint regardless of the running effect.
 // The firmware re-asserts the solid-color effect on every layer change, so
@@ -301,11 +301,11 @@ static const hsv_t layer_colors[] = {
 static const hsv_t held_colors[] = {
     [_WORK]   = {RGB_MATRIX_COLOR_HELD_RED},
     [_QWERTY] = {0, 0, 0},
-    [_SYMB]   = {RGB_MATRIX_COLOR_HELD_BLUE},
+    [_SYMB]   = {RGB_MATRIX_COLOR_HELD_CYAN},
     [_UTIL]   = {RGB_MATRIX_COLOR_HELD_RED},
     [_NUM]    = {0, 0, 0},
     [_ADJ]    = {0, 0, 0},
-    [_GAME]   = {RGB_MATRIX_COLOR_HELD_BLUE},
+    [_GAME]   = {RGB_MATRIX_COLOR_HELD_CYAN},
 };
 
 // rgb_matrix_set_color bypasses the configured brightness cap, so clamp V

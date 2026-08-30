@@ -5,19 +5,19 @@
 #define TAPPING_TERM 200
 
 /* Per-layer RGB tint (H, S, V) — consumed by layer_colors[] in keymap.c */
-#define RGB_MATRIX_COLOR_LAYER_0 170, 255, 255
+#define RGB_MATRIX_COLOR_LAYER_0 127, 255, 255
 #define RGB_MATRIX_COLOR_LAYER_1 212, 255, 255
 #define RGB_MATRIX_COLOR_LAYER_2 0, 255, 255
 #define RGB_MATRIX_COLOR_LAYER_3 85, 255, 255
 #define RGB_MATRIX_COLOR_LAYER_4 42, 255, 255
-#define RGB_MATRIX_COLOR_LAYER_5 127, 255, 255
+#define RGB_MATRIX_COLOR_LAYER_5 170, 255, 255
 #define RGB_MATRIX_COLOR_LAYER_6 0, 255, 255
 
 /* Held-key highlight (H, S, V) — while a key is physically held on a reactive
  * layer it shows this color, reverting to the layer tint on release.
  * Consumed by held_colors[] in keymap.c. */
 #define RGB_MATRIX_COLOR_HELD_RED  0, 255, 255
-#define RGB_MATRIX_COLOR_HELD_BLUE 170, 255, 255
+#define RGB_MATRIX_COLOR_HELD_CYAN 127, 255, 255 /* matches _ADJ's tint */
 
 /* The board has 75 per-key LEDs plus 14 underglow LEDs (89 total, defined at
  * the keyboard level). The held-key highlight is drawn from
