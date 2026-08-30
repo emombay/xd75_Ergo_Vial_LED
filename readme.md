@@ -18,9 +18,10 @@ The board has 89 WS2812 LEDs: 75 per-key plus 14 underglow (defined at the keybo
 
   QWERTY, Numpad, and Adjust have no per-key reaction.
 - **Underglow is pinned to the layer tint** regardless of the running effect.
+- **Caps lock** lights the Caps Lock key red. The keyboard-level indicator in `ymdk/id75`'s `id75.c` is suppressed (via `rgb_matrix_indicators_user()` returning false) because it hardcodes LED 44 — the `KC_CAPS` position of the stock `vial` keymap, but `MO(_SYMB)` here.
 - **Firmware owns lighting:** every layer change re-asserts the solid-color effect and layer color, so effect/color changes made from Vial's lighting tab only last until the next layer switch.
 
-Implementation: `process_record_user()` maintains a held-key bitmap (`held_keys[]`), and `rgb_matrix_indicators_advanced_user()` paints the underglow and held keys over the solid background each frame. No reactive/heatmap effects are required for this. The kb-level caps-lock indicator (LED 44 red) still works.
+Implementation: `process_record_user()` maintains a list of held LED indices (`held_leds[]`), and `rgb_matrix_indicators_advanced_user()` paints the underglow, held keys, and caps lock over the solid background each frame. No reactive/heatmap effects are required for this. Layer colors are converted to RGB once per layer change rather than on every pass of the indicator hook, which runs once per LED batch.
 
 This keymap has its own `VIAL_KEYBOARD_UID` (last byte differs from EMombay-vial's) so Vial treats the two firmwares as distinct keyboards.
 

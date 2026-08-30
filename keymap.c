@@ -205,20 +205,37 @@ static void momentary_layer(uint8_t layer, keyrecord_t *record) {
 }
 
 #ifdef RGB_MATRIX_ENABLE
-// Bitmap of physically held keys, one bit per column. Maintained here on every
-// key event, consumed by rgb_matrix_indicators_advanced_user below. Releases
-// always clear their bit even if the layer changed mid-hold.
-static uint16_t held_keys[MATRIX_ROWS];
+// LED indices of the physically held keys. Maintained here on every key event,
+// consumed by rgb_matrix_indicators_advanced_user below. Entries are stored as
+// LED indices rather than matrix positions so releases always clear even if the
+// layer changed mid-hold, and so the indicator hook needs no matrix rescan.
+// Past HELD_LED_MAX a press is simply not tracked; its release then finds
+// nothing and is a no-op, so no LED is ever left stranded.
+#define HELD_LED_MAX 16
+
+static uint8_t held_leds[HELD_LED_MAX];
+static uint8_t held_led_count;
 
 static void track_held_key(keyrecord_t *record) {
     keypos_t key = record->event.key;
     if (key.row >= MATRIX_ROWS || key.col >= MATRIX_COLS) {
         return;
     }
-    if (record->event.pressed) {
-        held_keys[key.row] |= (uint16_t)1 << key.col;
-    } else {
-        held_keys[key.row] &= ~((uint16_t)1 << key.col);
+    uint8_t led = g_led_config.matrix_co[key.row][key.col];
+    if (led == NO_LED) {
+        return;
+    }
+    for (uint8_t i = 0; i < held_led_count; i++) {
+        if (held_leds[i] != led) {
+            continue;
+        }
+        if (!record->event.pressed) {
+            held_leds[i] = held_leds[--held_led_count]; // swap-remove
+        }
+        return; // press: already tracked
+    }
+    if (record->event.pressed && held_led_count < HELD_LED_MAX) {
+        held_leds[held_led_count++] = led;
     }
 }
 #else
@@ -278,13 +295,17 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 }
 
 // --- Per-layer RGB -----------------------------------------------------------
-// Whole-board solid tint per layer, with two additions over EMombay-vial:
+// Whole-board solid tint per layer, with three additions over EMombay-vial:
 //  * On the reactive layers (Workman/Util = red, Symbols/Game = cyan) each
 //    physically held key shows the highlight color, reverting on release.
 //  * Underglow is pinned to the layer tint regardless of the running effect.
-// The firmware re-asserts the solid-color effect on every layer change, so
-// effect changes made from Vial's lighting tab only last until the next layer
-// switch. Uses the _noeeprom variants so layer changes never wear the EEPROM.
+//  * Caps lock lights the KC_CAPS key. The kb-level indicator in id75.c is
+//    suppressed below because it hardcodes LED 44, which is KC_CAPS on the
+//    stock vial keymap but MO(_SYMB) here.
+// The firmware re-asserts the solid-color effect whenever it finds the mode
+// changed, so effect changes made from Vial's lighting tab only last until the
+// next layer switch. Uses the _noeeprom variants so layer changes never wear
+// the EEPROM.
 
 #ifdef RGB_MATRIX_ENABLE
 static const hsv_t layer_colors[] = {
@@ -317,44 +338,74 @@ static rgb_t capped_rgb(hsv_t hsv) {
     return hsv_to_rgb(hsv);
 }
 
+// Colors for the active layer. The indicator hook runs once per LED batch
+// (RGB_MATRIX_LED_PROCESS_LIMIT), so it fires several times per frame; these are
+// resolved here on layer change instead of being reconverted on every pass.
+static rgb_t active_underglow;
+static rgb_t active_held;
+static bool  active_valid;    // layer has an entry in layer_colors[]
+static bool  active_reactive; // layer shows a held-key highlight
+
 static void set_layer_color(uint8_t layer) {
-    if (layer >= ARRAY_SIZE(layer_colors)) {
+    // DYNAMIC_KEYMAP_LAYER_COUNT exceeds the number of styled layers, so Vial
+    // can select one with no entry. Clearing active_valid stops the hook from
+    // painting the previous layer's cached color there.
+    active_valid = layer < ARRAY_SIZE(layer_colors);
+    if (!active_valid) {
         return;
     }
-    hsv_t hsv = layer_colors[layer];
-    rgb_matrix_mode_noeeprom(RGB_MATRIX_SOLID_COLOR);
+
+    hsv_t hsv        = layer_colors[layer];
+    active_underglow = capped_rgb(hsv);
+    active_reactive  = held_colors[layer].v != 0;
+    if (active_reactive) {
+        active_held = capped_rgb(held_colors[layer]);
+    }
+
+    // Only re-assert the effect when something else changed it; the helper
+    // resets the render state machine and would discard a partial frame.
+    if (rgb_matrix_get_mode() != RGB_MATRIX_SOLID_COLOR) {
+        rgb_matrix_mode_noeeprom(RGB_MATRIX_SOLID_COLOR);
+    }
     rgb_matrix_sethsv_noeeprom(hsv.h, hsv.s, hsv.v);
 }
 
+// Suppress the kb-level caps-lock indicator from id75.c; this keymap draws its
+// own below, on the key that actually carries KC_CAPS.
+bool rgb_matrix_indicators_user(void) {
+    return false;
+}
+
+// Matrix position of KC_CAPS in the grid above. Resolved to an LED through
+// g_led_config so it follows the board's LED map rather than a fixed index.
+#define CAPS_LOCK_KEY_ROW 1
+#define CAPS_LOCK_KEY_COL 7
+
 bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
-    uint8_t layer = get_highest_layer(layer_state | default_layer_state);
-    if (layer >= ARRAY_SIZE(layer_colors)) {
-        return true;
-    }
+    if (active_valid) {
+        for (uint8_t i = led_min; i < led_max; i++) {
+            if (g_led_config.flags[i] & LED_FLAG_UNDERGLOW) {
+                rgb_matrix_set_color(i, active_underglow.r, active_underglow.g, active_underglow.b);
+            }
+        }
 
-    rgb_t ug = capped_rgb(layer_colors[layer]);
-    for (uint8_t i = led_min; i < led_max; i++) {
-        if (g_led_config.flags[i] & LED_FLAG_UNDERGLOW) {
-            rgb_matrix_set_color(i, ug.r, ug.g, ug.b);
+        if (active_reactive) {
+            for (uint8_t i = 0; i < held_led_count; i++) {
+                uint8_t led = held_leds[i];
+                if (led >= led_min && led < led_max) {
+                    rgb_matrix_set_color(led, active_held.r, active_held.g, active_held.b);
+                }
+            }
         }
     }
 
-    if (held_colors[layer].v == 0) {
-        return true;
-    }
-    rgb_t held = capped_rgb(held_colors[layer]);
-    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
-        if (!held_keys[row]) {
-            continue;
-        }
-        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
-            if (!(held_keys[row] & ((uint16_t)1 << col))) {
-                continue;
-            }
-            uint8_t led = g_led_config.matrix_co[row][col];
-            if (led != NO_LED && led >= led_min && led < led_max) {
-                rgb_matrix_set_color(led, held.r, held.g, held.b);
-            }
+    // Last, so caps lock wins over a held highlight on the same key. Outside the
+    // active_valid guard so it still shows on an unstyled layer.
+    if (host_keyboard_led_state().caps_lock) {
+        uint8_t caps_led = g_led_config.matrix_co[CAPS_LOCK_KEY_ROW][CAPS_LOCK_KEY_COL];
+        if (caps_led != NO_LED && caps_led >= led_min && caps_led < led_max) {
+            rgb_t caps = capped_rgb((hsv_t){RGB_MATRIX_COLOR_CAPS});
+            rgb_matrix_set_color(caps_led, caps.r, caps.g, caps.b);
         }
     }
     return true;

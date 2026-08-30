@@ -17,7 +17,10 @@
  * layer it shows this color, reverting to the layer tint on release.
  * Consumed by held_colors[] in keymap.c. */
 #define RGB_MATRIX_COLOR_HELD_RED  0, 255, 255
-#define RGB_MATRIX_COLOR_HELD_CYAN 127, 255, 255 /* matches _ADJ's tint */
+#define RGB_MATRIX_COLOR_HELD_CYAN 127, 255, 255
+
+/* Caps-lock indicator (H, S, V) — drawn on the KC_CAPS key. */
+#define RGB_MATRIX_COLOR_CAPS 0, 255, 255
 
 /* The board has 75 per-key LEDs plus 14 underglow LEDs (89 total, defined at
  * the keyboard level). The held-key highlight is drawn from
